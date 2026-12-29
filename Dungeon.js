@@ -2482,9 +2482,6 @@ var $lime_init = function (F, r) {
                 var grammarFilePath = (lang === 'en') ? 'assets/grammar-en.json' : 'assets/grammar-pt.json';
                 var uiLangFilePath = (lang === 'en') ? 'assets/ui-en.json' : 'assets/ui-pt.json';
 
-                // Define o caminho do arquivo de gramática com base no idioma
-                var grammarFilePath = (lang === 'en') ? 'assets/grammar-en.json' : 'assets/grammar-pt.json';
-
                 ManifestResources.preloadLibraries = [];
                 ManifestResources.preloadLibraryNames = [];
                 ManifestResources.rootPath = null;
@@ -2512,6 +2509,7 @@ var $lime_init = function (F, r) {
                         { "path": "assets/tags.txt", "size": 1234, "type": "TEXT", "id": "tags", "preload": true },
                         // { "path": "assets/grammar.json", "size": 21664, "type": "TEXT", "id": "grammar", "preload": true },
                         { "path": grammarFilePath, "type": "TEXT", "id": "grammar", "preload": true },
+                        { "path": "assets/grammar-en.json", "type": "TEXT", "id": "canonicalGrammar", "preload": true },
                         { "path": uiLangFilePath, "type": "TEXT", "id": "uiText", "preload": true },
                         { "path": "assets/demons.txt", "size": 677, "type": "TEXT", "id": "demons", "preload": true },
                         { "path": "assets/default.json", "size": 1028, "type": "TEXT", "id": "default", "preload": true },
@@ -3341,7 +3339,30 @@ var $lime_init = function (F, r) {
                     null == b && (b = !1); b = this.buildWing(a, b); this.wings.set(a,
                         b); return b
                 }, getWing: function (a) { for (var b = this.wings, c = b.keys(); c.hasNext();) { var d = c.next(), f = b.get(d); if (d == a || -1 != f.indexOf(a)) return d } return null }, hideWing: function (a, b) { var c = this.wings; a = this.getWing(a); c = c.h[a.__id__]; for (var d = 0; d < c.length;)a = c[d], ++d, a.hidden = b }, isSecret: function (a) { return -1 != this.secrets.indexOf(this.getWing(a)) }, isSpecial: function (a) { return a != this.first && a != this.last ? a == this.gateRoom : !0 }, normal: function (a) { for (var b = [], c = 0; c < a.length;) { var d = a[c]; ++c; 3 < d.w && 3 < d.h && b.push(d) } return b },
-                leaves: function (a) { for (var b = [], c = 0; c < a.length;) { var d = a[c]; ++c; 0 == d.getExits().length && b.push(d) } return b }, getAvailable: function () { var a = this.normal(this.dungeon.rooms); Fa.removeAll(a, [this.first, this.last, this.gateRoom, this.ante]); return a }, rollNotes: function () { this.dungeon.story.initKeys(this); for (var a = 0, b = this.dungeon.rooms; a < b.length;) { var c = b[a]; ++a; c.desc = this.dungeon.story.getRoomDesc(this, c) } }, getSecrets: function () {
+                leaves: function (a) { for (var b = [], c = 0; c < a.length;) { var d = a[c]; ++c; 0 == d.getExits().length && b.push(d) } return b }, getAvailable: function () { var a = this.normal(this.dungeon.rooms); Fa.removeAll(a, [this.first, this.last, this.gateRoom, this.ante]); return a }, rollNotes: function () {
+                    var planner = this;
+                    var story = this.dungeon.story;
+                    var localizedGrammar = Story.grammar;
+                    Story.grammar = Story.canonicalGrammar;
+                    try {
+                        Story.withRandom(function() {
+                            story.initKeys(planner);
+                            for (var i = 0, rooms = planner.dungeon.rooms; i < rooms.length; i++) {
+                                var room = rooms[i];
+                                room.structuralDesc = story.getRoomDesc(planner, room);
+                            }
+                        });
+                    } finally {
+                        Story.grammar = localizedGrammar;
+                    }
+                    Story.withRandom(function() {
+                        story.initKeys(planner);
+                        for (var i = 0, rooms = planner.dungeon.rooms; i < rooms.length; i++) {
+                            var room = rooms[i];
+                            room.desc = story.getRoomDesc(planner, room);
+                        }
+                    });
+                }, getSecrets: function () {
                     for (var a = [], b = 0, c = this.secrets; b < c.length;) {
                         var d = c[b]; ++b; Fa.addAll(a,
                             this.wings.h[d.__id__])
@@ -3373,7 +3394,7 @@ var $lime_init = function (F, r) {
                             var c = b[a]; ++a; if (c.y ==
                                 this.y + this.h - 1 && c.x >= this.x && c.x < this.x + this.w) return c
                         } return null
-                    }, getEntrance: function () { for (var a = 0, b = this.dungeon.doors; a < b.length;) { var c = b[a]; ++a; if (c.to == this) return c } return null }, getExits: function () { for (var a = [], b = 0, c = this.dungeon.doors; b < c.length;) { var d = c[b]; ++b; d.from == this && a.push(d) } return a }, checkDesc: function (a) { if (null == this.desc) return !1; var b = this.desc.toLowerCase(), c = 0; for (a = a.split(","); c < a.length;) { var d = a[c]; ++c; if (-1 != b.indexOf(d)) return !0 } return !1 }, aisleAvailable: function () {
+                    }, getEntrance: function () { for (var a = 0, b = this.dungeon.doors; a < b.length;) { var c = b[a]; ++a; if (c.to == this) return c } return null }, getExits: function () { for (var a = [], b = 0, c = this.dungeon.doors; b < c.length;) { var d = c[b]; ++b; d.from == this && a.push(d) } return a }, checkDesc: function (a) { var description = this.structuralDesc || this.desc; if (null == description) return !1; var b = description.toLowerCase(), c = 0; for (a = a.split(","); c < a.length;) { var d = a[c]; ++c; if (-1 != b.indexOf(d)) return !0 } return !1 }, aisleAvailable: function () {
                         var a =
                             this.dungeon.getDoor(this.xy(0, this.depth - 1)); return null != a ? 6 == a.type : !0
                     }, createProps: function () {
@@ -3417,11 +3438,14 @@ var $lime_init = function (F, r) {
              */
             var Story = function(dungeon) {
                 this.dungeon = dungeon;
+                var sequence = dungeon.storySequence || 0;
+                dungeon.storySequence = sequence + 1;
+                Story.rngSeed = (Math.abs(Number(dungeon.bp.seed) + sequence * 104729) % 2147483646) + 1;
+                Bd.rng = v.float;
 
                 // INICIALIZA A GRAMÁTICA (apenas na primeira execução)
                 // Bd é Tracery, v é Random, Vb é Assets, Wa são os modificadores, de é Markov
                 if (null == Story.grammar) {
-                    Bd.rng = v.float;
                     var grammarData = JSON.parse(Vb.getText("grammar"));
                     Story.grammar = Bd.createGrammar(grammarData);
                     Story.grammar.addModifiers(Wa.get());
@@ -3432,24 +3456,49 @@ var $lime_init = function (F, r) {
                     Story.grammar.clearState();
                 }
 
-                // Adiciona aleatoriamente a tag "BOSS" usando o gerador semeado
-                if (v.float() < 0.666) {
-                    var grammar = Story.grammar;
-                    Fa.addAll(grammar.flags, (new sa(", +", "")).split("BOSS"));
-                    Story.grammar.fix("boss");
+                if (null == Story.canonicalGrammar) {
+                    Story.canonicalGrammar = Bd.createGrammar(JSON.parse(Vb.getText("canonicalGrammar")));
+                    Story.canonicalGrammar.addModifiers(Wa.get());
+                    Story.canonicalGrammar.defaultSelector = ah;
+                    Story.canonicalGrammar.addExternal("demonicName", k(this, this.demonicName));
+                } else {
+                    Story.canonicalGrammar.clearState();
                 }
 
-                // "Conserta" (gera e fixa) algumas regras básicas da gramática para consistência
-                Story.grammar.fix("dung_noun");
-                Story.grammar.fix("dung");
-                Story.grammar.fix("raider");
-                Story.grammar.fix("native");
-                Story.grammar.fix("symbol");
-                Story.grammar.fix("location");
+                var hasBoss = v.float() < 0.666;
+                var localizedGrammar = Story.grammar;
+                Story.withRandom(function() {
+                    try {
+                        Story.grammar = Story.canonicalGrammar;
+                        if (hasBoss) {
+                            Fa.addAll(Story.grammar.flags, (new sa(", +", "")).split("BOSS"));
+                            Story.grammar.fix("boss");
+                        }
+                        Story.grammar.fix("dung_noun");
+                        Story.grammar.fix("dung");
+                        Story.grammar.fix("raider");
+                        Story.grammar.fix("native");
+                        Story.grammar.fix("symbol");
+                        Story.grammar.fix("location");
+                        this.canonicalName = Story.grammar.flatten("#name#");
 
-                // GERA O NOME E DERIVA TAGS
-                this.name = Story.grammar.flatten("#name#");
-                Fa.addAll(dungeon.tags, Tags.deriveTags(this.name));
+                        Story.grammar = localizedGrammar;
+                        if (hasBoss) {
+                            Fa.addAll(Story.grammar.flags, (new sa(", +", "")).split("BOSS"));
+                            Story.grammar.fix("boss");
+                        }
+                        Story.grammar.fix("dung_noun");
+                        Story.grammar.fix("dung");
+                        Story.grammar.fix("raider");
+                        Story.grammar.fix("native");
+                        Story.grammar.fix("symbol");
+                        Story.grammar.fix("location");
+                        this.name = Story.grammar.flatten("#name#");
+                    } finally {
+                        Story.grammar = localizedGrammar;
+                    }
+                }.bind(this));
+                Fa.addAll(dungeon.tags, Tags.deriveTags(this.canonicalName));
 
                 // Adiciona "multi-level" com 50% de chance se não for "single-level"
                 if (dungeon.tags.indexOf("single-level") == -1 && v.float() < 0.5) {
@@ -3468,13 +3517,15 @@ var $lime_init = function (F, r) {
                 // Adiciona todas as tags finais como "flags" para influenciar a geração de texto
                 for (var i = 0, tags = dungeon.tags; i < tags.length; i++) {
                     var tag = tags[i];
-                    var grammar = Story.grammar;
                     var upperTag = tag.toUpperCase();
-                    Fa.addAll(grammar.flags, (new sa(", +", "")).split(upperTag));
+                    Fa.addAll(Story.grammar.flags, (new sa(", +", "")).split(upperTag));
+                    Fa.addAll(Story.canonicalGrammar.flags, (new sa(", +", "")).split(upperTag));
                 }
 
                 // GERA A HISTÓRIA
-                this.hook = Story.grammar.flatten("#story#");
+                this.hook = Story.withRandom(function() {
+                    return Story.grammar.flatten("#story#");
+                });
             };
 
             /**
@@ -3484,6 +3535,17 @@ var $lime_init = function (F, r) {
             */
             g["com.watabou.dungeon.model.Story"] = Story;
             Story.__name__ = "com.watabou.dungeon.model.Story";
+            Story.rngSeed = 1;
+            Story.withRandom = function(callback) {
+                var dungeonSeed = v.seed;
+                v.seed = Story.rngSeed;
+                try {
+                    return callback();
+                } finally {
+                    Story.rngSeed = v.seed;
+                    v.seed = dungeonSeed;
+                }
+            };
 
             /**
              * (Método Estático) Converte um número para sua representação em texto.
@@ -3647,9 +3709,9 @@ var $lime_init = function (F, r) {
                  * @param {string} a - A flag a ser adicionada (ex: "WATER").
                  */
                 setFlag: function (a) {
-                    var b = Story.grammar;
                     a = a.toUpperCase();
-                    Fa.addAll(b.flags, (new sa(", +", "")).split(a));
+                    Fa.addAll(Story.grammar.flags, (new sa(", +", "")).split(a));
+                    Fa.addAll(Story.canonicalGrammar.flags, (new sa(", +", "")).split(a));
                 },
 
                 // Identificador da classe para o sistema de tipos
